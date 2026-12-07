@@ -400,7 +400,7 @@ function renderSummary() {
   }
   const stat = (label, value) => `<div class="stat"><span class="label">${label}</span><span class="stat-value">${value}</span></div>`;
   el.summary.innerHTML = `<div class="stats">${stat(view.length === 1 ? 'Award' : 'Awards', fmtInt.format(view.length))}${stat('Obligated', money(total) || '$0')}${stat('Newest', newest ? day(newest) : '–')}</div>`
-    + (fresh && !state.onlyNew ? `<button class="new-link" data-act="only-new" type="button"><span class="dot"></span>${fmtInt.format(fresh)} new since your last visit</button>` : '');
+    + (fresh && !state.onlyNew ? `<button class="new-link" data-act="only-new" type="button"><span class="new-dot"></span>${fmtInt.format(fresh)} new since your last visit</button>` : '');
 }
 
 function renderResults() {
@@ -420,14 +420,14 @@ function renderResults() {
 
 const period = r => r.start || r.end ? `${day(r.start) || '?'} – ${day(r.end) || '?'}` : '';
 const agencyLine = r => r.subagency && r.subagency !== r.agency ? `${r.agency || ''} · ${r.subagency}` : (r.agency || '');
-const newTag = r => isNew(r) ? '<span class="tag-new">New</span>' : '';
+const newDot = r => isNew(r) ? '<span class="new-dot" title="New since your last visit"></span><span class="visually-hidden">New: </span>' : '';
 
 const metaItem = (label, value) => value ? `<span class="meta-item"><span class="label">${label}</span><span>${value}</span></span>` : '';
 
 function cardHtml(r) {
-  return `<li><button class="card${isNew(r) ? ' is-new' : ''}" data-id="${esc(r.id)}" type="button">
-    <span class="card-top"><span class="card-recipient">${esc(r.recipient || 'Unknown recipient')}</span><span class="card-amount">${money(r.obligated)}</span></span>
-    <span class="card-agency">${newTag(r)}${esc(agencyLine(r))}</span>
+  return `<li><button class="card" data-id="${esc(r.id)}" type="button">
+    <span class="card-top"><span class="card-recipient">${newDot(r)}${esc(r.recipient || 'Unknown recipient')}</span><span class="card-amount">${money(r.obligated)}</span></span>
+    <span class="card-agency">${esc(agencyLine(r))}</span>
     ${r.description ? `<span class="card-desc">${esc(r.description)}</span>` : ''}
     <span class="card-meta">${metaItem('Awarded', day(r.signed))}${metaItem('Ends', day(r.end))}${r.potential && r.potential > (r.obligated || 0) * 1.01 ? metaItem('Potential', money(r.potential)) : ''}</span>
   </button></li>`;
@@ -442,9 +442,9 @@ function tableHtml(list) {
     const on = state.sort === k;
     return `<th class="c-${k} ${cls || ''}" aria-sort="${on ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}">${label}${on ? `<span class="arrow">${state.dir === 'asc' ? '↑' : '↓'}</span>` : ''}</button></th>`;
   }).join('');
-  const body = list.map(r => `<tr data-id="${esc(r.id)}" tabindex="0" class="${isNew(r) ? 'is-new' : ''}">
-    <td class="nowrap">${day(r.signed)}${newTag(r)}</td>
-    <td class="t-recipient"><b>${esc(r.recipient || 'Unknown')}</b>${r.parent && r.parent !== r.recipient ? `<small>${esc(r.parent)}</small>` : ''}</td>
+  const body = list.map(r => `<tr data-id="${esc(r.id)}" tabindex="0">
+    <td class="nowrap">${day(r.signed)}</td>
+    <td class="t-recipient"><b>${newDot(r)}${esc(r.recipient || 'Unknown')}</b>${r.parent && r.parent !== r.recipient ? `<small>${esc(r.parent)}</small>` : ''}</td>
     <td class="num"><b>${money(r.obligated)}</b></td>
     <td class="num c-potential">${money(r.potential)}</td>
     <td class="t-agency">${esc(r.agency || '')}${r.subagency && r.subagency !== r.agency ? `<small>${esc(r.subagency)}</small>` : ''}</td>
@@ -628,8 +628,9 @@ function openDetail(id, fromHistory) {
     return items ? `<section><h3>${name}</h3><dl>${items}</dl></section>` : '';
   }).join('');
   el.detailBody.innerHTML = `
-    <p class="d-agency">${newTag(r)}${esc(agencyLine(r))}</p>
+    <p class="d-agency">${esc(agencyLine(r))}</p>
     <h2 id="detail-title">${esc(r.recipient || 'Unknown recipient')}</h2>
+    ${isNew(r) ? '<p class="d-new"><span class="new-dot"></span>New since your last visit</p>' : ''}
     <div class="d-stats">${[['Obligated', r.obligated], ['Current value', r.current], ['Potential value', r.potential]].map(([l, v]) =>
       v == null ? '' : `<div class="stat"><span class="label">${l}</span><span class="stat-value">${money(v)}</span></div>`).join('')}</div>
     ${r.description ? `<section><h3>Description</h3><p class="d-desc" id="d-desc">${esc(r.description)}</p></section>` : ''}
