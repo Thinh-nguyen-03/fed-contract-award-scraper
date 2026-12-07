@@ -129,8 +129,8 @@ function nice(s) {
   let out = niceCache.get(s);
   if (out !== undefined) return out;
   let first = true;
-  out = s.replace(/[A-Z0-9][A-Z0-9']*/g, w => {
-    const isFirst = first; first = false;
+  out = s.replace(/[A-Z0-9][A-Z0-9']*/g, (w, at) => {
+    const isFirst = first || /[.:!?]\s+$/.test(s.slice(Math.max(0, at - 3), at)); first = false; // start of a sentence
     if (/\d/.test(w)) return w;                       // IDs, part numbers
     if (KEEP_UPPER.has(w) || w.length === 1) return w;
     const low = w.toLowerCase();
