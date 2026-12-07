@@ -54,7 +54,7 @@ const FIELDS = [
 const FIELD = Object.fromEntries(FIELDS.map(f => [f.k, f]));
 const SEARCH_KEYS = ['recipient', 'parent', 'piid', 'uei', 'description', 'agency', 'subagency',
   'office', 'naics', 'naics_desc', 'psc', 'psc_desc', 'pop_city', 'rec_city', 'parent_award', 'solicitation'];
-const PRESETS = [['7d', 7], ['30d', 30], ['90d', 90], ['1y', 365]];
+const PRESETS = [['7d', 7, '7 days'], ['30d', 30, '30 days'], ['90d', 90, '90 days'], ['1y', 365, '1 year']];
 const MONEY_QUICK = [['$10M+', 1e7], ['$100M+', 1e8], ['$1B+', 1e9]];
 
 const $ = id => document.getElementById(id);
@@ -108,6 +108,48 @@ function parseMoney(text) {
   const mult = { k: 1e3, m: 1e6, mm: 1e6, b: 1e9, bn: 1e9 }[m[2]] || 1;
   return parseFloat(m[1]) * mult;
 }
+
+/* ---------- letter case ----------
+   USAspending stores most names and descriptions in capitals. For reading we
+   show them in letter case and keep abbreviations as they are. Search and
+   filtering still run on the original text. */
+
+const KEEP_UPPER = new Set(('US USA IT AI II III IV VI VII VIII IX XI XII LLC LLP LP PLLC PC PA JV DBA NA SAIC CACI AECOM NASA USAF USMC USCG USDA '
+  + 'USACE NAVSEA NAVAIR NAVFAC NAVSUP FEMA HVAC IDIQ SBIR STTR GNMA NOAA USGS USPS AFRL DARPA DISA DHA SOCOM NIST CISA TRICARE GSA BPA FY CLIN POP RFP RFQ').split(' '));
+const SHORT_WORDS = new Set(('a an as at be by do go if in is me my no of on or so to up we the and for air new sea oil gas car bus law tax lab one two six ten all any not '
+  + 'per via its our use van von del las los san bay sun sky red big key net web pro eco bio geo war aid age art job pay map kit set row run end top low mid non '
+  + 'pre sub tri de la le el du da di al inc co ltd mfg st mt ft dr mr jr sr day fee out off old raw dry hot ice bed fit fix box bar buy tow dam pad pit gun jet '
+  + 'ship boat fire fuel food unit test site road port camp fort base army navy see are was has had can may who how why you but her his get let put add due '
+  + 'jan feb mar apr jun jul aug sep oct nov dec mon tue wed thu fri sat qtr yr ea lot').split(' '));
+const SMALL = new Set('a an and as at by for in of on or the to with de la del'.split(' '));
+const niceCache = new Map();
+
+function nice(s) {
+  if (typeof s !== 'string' || !s || /[a-z]/.test(s)) return s; // already in letter case
+  let out = niceCache.get(s);
+  if (out !== undefined) return out;
+  let first = true;
+  out = s.replace(/[A-Z0-9][A-Z0-9']*/g, w => {
+    const isFirst = first; first = false;
+    if (/\d/.test(w)) return w;                       // IDs, part numbers
+    if (KEEP_UPPER.has(w) || w.length === 1) return w;
+    const low = w.toLowerCase();
+    if (!isFirst && SMALL.has(low)) return low;
+    if (w.length <= 3 && !SHORT_WORDS.has(low)) return w; // most short tokens are abbreviations
+    if (!/[AEIOUY]/.test(w)) return w;                 // no vowels: abbreviation
+    if (/^MC[A-Z]{3,}$/.test(w)) return 'Mc' + w[2] + low.slice(3); // McKesson, McLean
+    return w[0] + low.slice(1);
+  });
+  out = out.replace(/(\s)([a-z])([a-z]*)$/, (m, sp, c, rest) => sp + c.toUpperCase() + rest); // "Company, The"
+  niceCache.set(s, out);
+  return out;
+}
+// Fields whose values are free text or names (codes and IDs are left alone).
+const NICE_KEYS = new Set(['recipient', 'parent', 'description', 'naics_desc', 'psc_desc', 'type', 'pricing', 'set_aside',
+  'competition', 'office', 'pop_city', 'pop_country', 'rec_city', 'rec_country']);
+const show = (r, k) => NICE_KEYS.has(k) ? nice(r[k]) : r[k];
+const showValue = (k, v) => NICE_KEYS.has(k) ? nice(v) : v;
+const SEP = '<span class="sep" aria-hidden="true"></span>';
 
 /* ---------- state ---------- */
 
@@ -191,7 +233,7 @@ function setRows(map, newMeta) {
 function renderStatus() {
   if (!meta) return;
   const when = meta.updated ? fmtStamp.format(new Date(meta.updated)) : 'unknown';
-  el.status.textContent = `Data updated ${when}${liveNote ? ' · ' + liveNote : ''}`;
+  el.status.innerHTML = `<span>Data updated ${esc(when)}</span>${liveNote ? `<span>${esc(liveNote)}</span>` : ''}`;
 }
 
 // Maps a row from /search/spending_by_award/ to the same shape as the stored data.
@@ -266,11 +308,11 @@ async function refresh() {
     const added = await liveCheck();
     liveNote = added
       ? `${added} newer award${added === 1 ? '' : 's'} pulled live from USAspending`
-      : 'checked USAspending live, nothing newer';
+      : 'Nothing newer on USAspending';
     if (added) apply();
   } catch (err) {
     console.warn('Live check failed', err);
-    liveNote = 'live check unavailable, showing nightly data';
+    liveNote = 'Live check unavailable, showing nightly data';
   }
   renderStatus();
   el.refresh.disabled = false;
@@ -357,22 +399,22 @@ function describeFilter(k) {
   const f = state.filters[k], field = FIELD[k];
   if (!f || !field) return '';
   if (field.type === 'date') {
-    if (f.preset) return `${field.future ? 'next' : 'last'} ${f.preset.replace('d', ' days').replace('1y', 'year')}`;
+    if (f.preset) return `${field.future ? 'Next' : 'Last'} ${(PRESETS.find(p => p[0] === f.preset) || [])[2] || ''}`.replace('1 year', 'year');
     if (f.from && f.to) return `${day(f.from)} – ${day(f.to)}`;
-    if (f.from) return `from ${day(f.from)}`;
-    if (f.to) return `until ${day(f.to)}`;
+    if (f.from) return `From ${day(f.from)}`;
+    if (f.to) return `Until ${day(f.to)}`;
     return '';
   }
   if (field.type === 'money' || field.type === 'number') {
-    const show = field.type === 'money' ? money : v => fmtInt.format(v);
-    if (f.min != null && f.max != null) return `${show(f.min)} – ${show(f.max)}`;
-    if (f.min != null) return `at least ${show(f.min)}`;
-    if (f.max != null) return `up to ${show(f.max)}`;
+    const fmtNum = field.type === 'money' ? money : v => fmtInt.format(v);
+    if (f.min != null && f.max != null) return `${fmtNum(f.min)} – ${fmtNum(f.max)}`;
+    if (f.min != null) return `At least ${fmtNum(f.min)}`;
+    if (f.max != null) return `Up to ${fmtNum(f.max)}`;
     return '';
   }
   if (field.type === 'cat') {
     if (!f.in || !f.in.length) return '';
-    return f.in.length === 1 ? f.in[0] : `${f.in[0]} +${f.in.length - 1}`;
+    return f.in.length === 1 ? showValue(k, f.in[0]) : `${showValue(k, f.in[0])} +${f.in.length - 1}`;
   }
   return (f.q || '').trim() ? `“${f.q.trim()}”` : '';
 }
@@ -419,16 +461,16 @@ function renderResults() {
 }
 
 const period = r => r.start || r.end ? `${day(r.start) || '?'} – ${day(r.end) || '?'}` : '';
-const agencyLine = r => r.subagency && r.subagency !== r.agency ? `${r.agency || ''} · ${r.subagency}` : (r.agency || '');
+const agencyLine = r => esc(r.agency || '') + (r.subagency && r.subagency !== r.agency ? `${SEP}${esc(r.subagency)}` : '');
 const newDot = r => isNew(r) ? '<span class="new-dot" title="New since your last visit"></span><span class="visually-hidden">New: </span>' : '';
 
 const metaItem = (label, value) => value ? `<span class="meta-item"><span class="label">${label}</span><span>${value}</span></span>` : '';
 
 function cardHtml(r) {
   return `<li><button class="card" data-id="${esc(r.id)}" type="button">
-    <span class="card-top"><span class="card-recipient">${newDot(r)}${esc(r.recipient || 'Unknown recipient')}</span><span class="card-amount">${money(r.obligated)}</span></span>
-    <span class="card-agency">${esc(agencyLine(r))}</span>
-    ${r.description ? `<span class="card-desc">${esc(r.description)}</span>` : ''}
+    <span class="card-top"><span class="card-recipient">${newDot(r)}${esc(show(r, 'recipient') || 'Unknown recipient')}</span><span class="card-amount">${money(r.obligated)}</span></span>
+    <span class="card-agency">${agencyLine(r)}</span>
+    ${r.description ? `<span class="card-desc">${esc(show(r, 'description'))}</span>` : ''}
     <span class="card-meta">${metaItem('Awarded', day(r.signed))}${metaItem('Ends', day(r.end))}${r.potential && r.potential > (r.obligated || 0) * 1.01 ? metaItem('Potential', money(r.potential)) : ''}</span>
   </button></li>`;
 }
@@ -444,12 +486,12 @@ function tableHtml(list) {
   }).join('');
   const body = list.map(r => `<tr data-id="${esc(r.id)}" tabindex="0">
     <td class="nowrap">${day(r.signed)}</td>
-    <td class="t-recipient"><b>${newDot(r)}${esc(r.recipient || 'Unknown')}</b>${r.parent && r.parent !== r.recipient ? `<small>${esc(r.parent)}</small>` : ''}</td>
+    <td class="t-recipient"><b>${newDot(r)}${esc(show(r, 'recipient') || 'Unknown')}</b>${r.parent && r.parent !== r.recipient ? `<small>${esc(show(r, 'parent'))}</small>` : ''}</td>
     <td class="num"><b>${money(r.obligated)}</b></td>
     <td class="num c-potential">${money(r.potential)}</td>
     <td class="t-agency">${esc(r.agency || '')}${r.subagency && r.subagency !== r.agency ? `<small>${esc(r.subagency)}</small>` : ''}</td>
-    <td class="t-desc"><span>${esc(r.description || '')}</span>${r.naics_desc ? `<small>${esc(r.naics_desc)}</small>` : ''}</td>
-    <td class="nowrap t-period c-end">${day(r.start)}<small>to ${day(r.end) || '?'}</small></td>
+    <td class="t-desc"><span>${esc(show(r, 'description') || '')}</span>${r.naics_desc ? `<small>${esc(show(r, 'naics_desc'))}</small>` : ''}</td>
+    <td class="nowrap t-period c-end">${day(r.start)}<small>To ${day(r.end) || '?'}</small></td>
   </tr>`).join('');
   return `<div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
@@ -486,19 +528,19 @@ function fillControl(d) {
   const k = d.dataset.k, field = FIELD[k], f = state.filters[k] || {}, body = d.querySelector('.f-body');
   if (field.type === 'date') {
     const [from, to] = f.preset ? ['', ''] : [f.from || '', f.to || ''];
-    body.innerHTML = `<div class="presets">${PRESETS.map(([p]) =>
-      `<button type="button" class="pill${f.preset === p ? ' on' : ''}" data-preset="${p}">${field.future ? 'Next ' : ''}${p}</button>`).join('')}</div>
+    body.innerHTML = `<div class="presets">${PRESETS.map(([p, , text]) =>
+      `<button type="button" class="pill${f.preset === p ? ' on' : ''}" data-preset="${p}">${text}</button>`).join('')}</div>
       <div class="range"><label>From<input type="date" data-part="from" value="${esc(from)}"></label><label>To<input type="date" data-part="to" value="${esc(to)}"></label></div>`;
   } else if (field.type === 'money' || field.type === 'number') {
-    const show = v => v == null ? '' : (field.type === 'money' ? money(v).replace('$', '') : v);
+    const val = v => v == null ? '' : (field.type === 'money' ? money(v).replace('$', '') : v);
     body.innerHTML = `${field.type === 'money' ? `<div class="presets">${MONEY_QUICK.map(([t, v]) =>
       `<button type="button" class="pill${f.min === v && f.max == null ? ' on' : ''}" data-min="${v}">${t}</button>`).join('')}</div>` : ''}
-      <div class="range"><label>Min<input type="text" inputmode="decimal" data-part="min" placeholder="${field.type === 'money' ? 'e.g. 5m' : ''}" value="${esc(show(f.min))}"></label><label>Max<input type="text" inputmode="decimal" data-part="max" placeholder="${field.type === 'money' ? 'e.g. 1b' : ''}" value="${esc(show(f.max))}"></label></div>`;
+      <div class="range"><label>Min<input type="text" inputmode="decimal" data-part="min" placeholder="${field.type === 'money' ? '5M' : ''}" value="${esc(val(f.min))}"></label><label>Max<input type="text" inputmode="decimal" data-part="max" placeholder="${field.type === 'money' ? '1B' : ''}" value="${esc(val(f.max))}"></label></div>`;
   } else if (field.type === 'text') {
     body.innerHTML = `<input type="search" data-part="q" placeholder="Contains…" value="${esc(f.q || '')}" aria-label="${esc(field.label)} contains">`;
   } else {
     if (!body.querySelector('.opt-search')) {
-      body.innerHTML = `<input type="search" class="opt-search" placeholder="Search ${esc(field.label.toLowerCase())}…" aria-label="Search options"><div class="opts"></div>`;
+      body.innerHTML = `<input type="search" class="opt-search" placeholder="Search…" aria-label="Search options"><div class="opts"></div>`;
     }
     fillOptions(d);
   }
@@ -519,7 +561,7 @@ function fillOptions(d) {
   opts.sort((a, b) => (selected.has(b[0]) - selected.has(a[0])) || b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   const LIMIT = 60;
   box.innerHTML = opts.slice(0, LIMIT).map(([v, n]) =>
-    `<label class="check"><input type="checkbox" value="${esc(v)}"${selected.has(v) ? ' checked' : ''}> <span>${labels?.get(v) ? `<b>${esc(v)}</b> ${esc(labels.get(v))}` : esc(v)}</span><i>${fmtInt.format(n)}</i></label>`).join('')
+    `<label class="check"><input type="checkbox" value="${esc(v)}"${selected.has(v) ? ' checked' : ''}> <span>${labels?.get(v) ? `<b>${esc(v)}</b> ${esc(nice(labels.get(v)))}` : esc(showValue(k, v))}</span><i>${fmtInt.format(n)}</i></label>`).join('')
     + (opts.length > LIMIT ? `<p class="hint">${fmtInt.format(opts.length - LIMIT)} more. Type to narrow.</p>` : '')
     + (!opts.length ? '<p class="hint">No matches.</p>' : '');
 }
@@ -611,8 +653,7 @@ function detailValue(r, k) {
   if (field.type === 'money') return fmtFull.format(v);
   if (field.type === 'date') return day(v);
   if (field.type === 'number') return fmtInt.format(v);
-  if (field.desc && r[field.desc]) return `${v} · ${r[field.desc]}`;
-  return String(v);
+  return String(showValue(k, v));
 }
 
 function openDetail(id, fromHistory) {
@@ -623,17 +664,18 @@ function openDetail(id, fromHistory) {
       const text = detailValue(r, k);
       if (!text) return '';
       const canFilter = FIELD[k].type === 'cat';
-      return `<div class="kv"><dt>${esc(FIELD[k].label)}</dt><dd>${esc(text)}${canFilter ? ` <button class="link" type="button" data-filter="${k}" data-value="${esc(r[k])}">Filter</button>` : ''}</dd></div>`;
+      const desc = FIELD[k].desc && r[FIELD[k].desc] ? `${SEP}${esc(nice(r[FIELD[k].desc]))}` : '';
+      return `<div class="kv"><dt>${esc(FIELD[k].label)}</dt><dd>${esc(text)}${desc}${canFilter ? ` <button class="link" type="button" data-filter="${k}" data-value="${esc(r[k])}">Filter</button>` : ''}</dd></div>`;
     }).join('');
     return items ? `<section><h3>${name}</h3><dl>${items}</dl></section>` : '';
   }).join('');
   el.detailBody.innerHTML = `
-    <p class="d-agency">${esc(agencyLine(r))}</p>
-    <h2 id="detail-title">${esc(r.recipient || 'Unknown recipient')}</h2>
+    <p class="d-agency">${agencyLine(r)}</p>
+    <h2 id="detail-title">${esc(show(r, 'recipient') || 'Unknown recipient')}</h2>
     ${isNew(r) ? '<p class="d-new"><span class="new-dot"></span>New since your last visit</p>' : ''}
     <div class="d-stats">${[['Obligated', r.obligated], ['Current value', r.current], ['Potential value', r.potential]].map(([l, v]) =>
       v == null ? '' : `<div class="stat"><span class="label">${l}</span><span class="stat-value">${money(v)}</span></div>`).join('')}</div>
-    ${r.description ? `<section><h3>Description</h3><p class="d-desc" id="d-desc">${esc(r.description)}</p></section>` : ''}
+    ${r.description ? `<section><h3>Description</h3><p class="d-desc" id="d-desc">${esc(show(r, 'description'))}</p></section>` : ''}
     ${r.live ? '<p class="hint">Pulled live from USAspending. Full detail arrives with the next nightly update.</p>' : ''}
     ${sections}
     <div id="d-extra"><p class="hint">Loading more from USAspending…</p></div>`;
@@ -675,7 +717,7 @@ async function loadExtra(r) {
     const d = await getJson(`${API}/awards/${encodeURIComponent(r.id)}/`);
     const target = box();
     if (!target) return;
-    if (d.description && d.description.length > (r.description || '').length && $('d-desc')) $('d-desc').textContent = d.description;
+    if (d.description && d.description.length > (r.description || '').length && $('d-desc')) $('d-desc').textContent = nice(d.description);
     const groups = [
       ['Recipient details', flatten({ ...d.recipient?.location, business_categories: d.recipient?.business_categories, parent_recipient_uei: d.recipient?.parent_recipient_uei }, [])],
       ['Executive compensation', flatten(d.executive_details, [])],
@@ -685,7 +727,7 @@ async function loadExtra(r) {
       ['Sub-awards and accounts', flatten({ subaward_count: d.subaward_count, total_subaward_amount: d.total_subaward_amount, total_account_obligation: d.total_account_obligation, total_account_outlay: d.total_account_outlay }, [])],
     ].filter(g => g[1].length);
     target.innerHTML = groups.map(([name, items]) =>
-      `<section><h3>${name}</h3><dl>${items.map(([k, v]) => `<div class="kv"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`).join('');
+      `<section><h3>${name}</h3><dl>${items.map(([k, v]) => `<div class="kv"><dt>${esc(k)}</dt><dd>${esc(nice(v))}</dd></div>`).join('')}</dl></section>`).join('');
   } catch (err) {
     const target = box();
     if (target) target.innerHTML = '<p class="hint">More detail could not be loaded from USAspending right now. Use the button above to open the full record.</p>';

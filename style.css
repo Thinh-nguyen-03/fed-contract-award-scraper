@@ -48,10 +48,14 @@ button, input, select { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* Small uppercase label used above values everywhere. */
+/* Small quiet label used above values everywhere. */
 .label, .fgroup h3, .detail-body h3, .notes h2 {
-  font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+  font-size: 12px; font-weight: 500; color: var(--muted);
 }
+.fgroup h3, .detail-body h3, .notes h2 { font-size: 13px; font-weight: 650; color: var(--text); }
+
+/* Thin vertical rule between two pieces of text on one line. */
+.sep { display: inline-block; width: 1px; height: .85em; margin: 0 8px; background: var(--line-strong); vertical-align: -1px; }
 
 /* ----- controls ----- */
 .btn {
@@ -104,7 +108,8 @@ input::placeholder { color: var(--muted); }
 .brand { min-width: 0; }
 .top-actions { display: flex; gap: 8px; flex: none; }
 h1 { font-size: 16px; font-weight: 700; letter-spacing: -.01em; color: var(--text); line-height: 1.3; }
-.status { color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+.status { color: var(--muted); font-size: 12.5px; margin-top: 1px; display: flex; flex-wrap: wrap; }
+.status span + span::before { content: ""; display: inline-block; width: 1px; height: .85em; margin: 0 8px; background: var(--line-strong); vertical-align: -1px; }
 
 /* ----- layout ----- */
 .layout { max-width: 1500px; margin: 0 auto; }
@@ -174,7 +179,7 @@ main { padding: 14px 16px 40px; min-width: 0; }
   margin-top: 11px; padding-top: 9px; border-top: 1px solid var(--line);
 }
 .meta-item { display: grid; gap: 1px; font-size: 13px; color: var(--text); white-space: nowrap; }
-.meta-item .label { font-size: 10.5px; }
+.meta-item .label { font-size: 11.5px; }
 
 /* ----- table (desktop) ----- */
 .table-wrap {
@@ -194,7 +199,7 @@ th { text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line-
 th button {
   appearance: none; border: 0; background: none; cursor: pointer;
   padding: 11px 12px; width: 100%; text-align: inherit;
-  font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+  font-size: 12.5px; font-weight: 600; color: var(--muted);
 }
 th button:hover, th[aria-sort=ascending] button, th[aria-sort=descending] button { color: var(--text); }
 .arrow { margin-left: 4px; }
