@@ -94,6 +94,14 @@ input[type=search], input[type=text], input[type=date], select {
   color: var(--text);
   font-size: 16px; /* stops iOS from zooming on focus */
 }
+select {
+  appearance: none; -webkit-appearance: none;
+  height: 40px; padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%2374787f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
+  text-overflow: ellipsis;
+}
+.sort { display: flex; }
 input::placeholder { color: var(--muted); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
@@ -289,6 +297,7 @@ details.f.active summary span { font-weight: 650; }
   .sort select { width: 220px; }
   .range:has(input[type=date]) { grid-template-columns: 1fr; }
   input[type=search], input[type=text], input[type=date], select { font-size: 14px; min-height: 38px; }
+  select { height: 38px; }
   .btn { min-height: 38px; }
   .btn-square { width: 38px; }
   .summary { display: flex; align-items: center; gap: 20px; margin: 16px 0 14px; }
