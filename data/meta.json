@@ -1,0 +1,53 @@
+{
+ "updated": "2026-12-07T02:16:26Z",
+ "window_days": 180,
+ "min_amount": 1000000.0,
+ "count": 14980,
+ "newest_signed": "2026-12-03",
+ "oldest_signed": "2026-06-10",
+ "detail_pending": 0,
+ "files": [
+  {
+   "file": "awards-2026-12.json",
+   "month": "2026-12",
+   "count": 82,
+   "bytes": 70415
+  },
+  {
+   "file": "awards-2026-11.json",
+   "month": "2026-11",
+   "count": 542,
+   "bytes": 454620
+  },
+  {
+   "file": "awards-2026-10.json",
+   "month": "2026-10",
+   "count": 711,
+   "bytes": 581501
+  },
+  {
+   "file": "awards-2026-09.json",
+   "month": "2026-09",
+   "count": 4114,
+   "bytes": 3503909
+  },
+  {
+   "file": "awards-2026-08.json",
+   "month": "2026-08",
+   "count": 3697,
+   "bytes": 2989694
+  },
+  {
+   "file": "awards-2026-07.json",
+   "month": "2026-07",
+   "count": 3481,
+   "bytes": 2821381
+  },
+  {
+   "file": "awards-2026-06.json",
+   "month": "2026-06",
+   "count": 2353,
+   "bytes": 1901620
+  }
+ ]
+}
