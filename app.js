@@ -398,13 +398,9 @@ function renderSummary() {
     if (r.signed && r.signed > newest) newest = r.signed;
     if (isNew(r)) fresh++;
   }
-  const bits = [
-    `<span><b>${fmtInt.format(view.length)}</b> award${view.length === 1 ? '' : 's'}</span>`,
-    `<span><b>${money(total) || '$0'}</b> obligated</span>`,
-  ];
-  if (newest) bits.push(`<span>newest <b>${day(newest)}</b></span>`);
-  if (fresh && !state.onlyNew) bits.push(`<button class="link new-link" data-act="only-new" type="button">${fmtInt.format(fresh)} new since last visit</button>`);
-  el.summary.innerHTML = bits.join('');
+  const stat = (label, value) => `<div class="stat"><span class="label">${label}</span><span class="stat-value">${value}</span></div>`;
+  el.summary.innerHTML = `<div class="stats">${stat(view.length === 1 ? 'Award' : 'Awards', fmtInt.format(view.length))}${stat('Obligated', money(total) || '$0')}${stat('Newest', newest ? day(newest) : '–')}</div>`
+    + (fresh && !state.onlyNew ? `<button class="new-link" data-act="only-new" type="button"><span class="dot"></span>${fmtInt.format(fresh)} new since your last visit</button>` : '');
 }
 
 function renderResults() {
@@ -426,12 +422,14 @@ const period = r => r.start || r.end ? `${day(r.start) || '?'} – ${day(r.end) 
 const agencyLine = r => r.subagency && r.subagency !== r.agency ? `${r.agency || ''} · ${r.subagency}` : (r.agency || '');
 const newTag = r => isNew(r) ? '<span class="tag-new">New</span>' : '';
 
+const metaItem = (label, value) => value ? `<span class="meta-item"><span class="label">${label}</span><span>${value}</span></span>` : '';
+
 function cardHtml(r) {
   return `<li><button class="card${isNew(r) ? ' is-new' : ''}" data-id="${esc(r.id)}" type="button">
     <span class="card-top"><span class="card-recipient">${esc(r.recipient || 'Unknown recipient')}</span><span class="card-amount">${money(r.obligated)}</span></span>
     <span class="card-agency">${newTag(r)}${esc(agencyLine(r))}</span>
     ${r.description ? `<span class="card-desc">${esc(r.description)}</span>` : ''}
-    <span class="card-meta"><span>Awarded ${day(r.signed)}</span>${r.potential && r.potential > (r.obligated || 0) * 1.01 ? `<span>Potential ${money(r.potential)}</span>` : ''}${r.end ? `<span>Ends ${day(r.end)}</span>` : ''}</span>
+    <span class="card-meta">${metaItem('Awarded', day(r.signed))}${metaItem('Ends', day(r.end))}${r.potential && r.potential > (r.obligated || 0) * 1.01 ? metaItem('Potential', money(r.potential)) : ''}</span>
   </button></li>`;
 }
 
@@ -442,16 +440,16 @@ const COLS = [
 function tableHtml(list) {
   const head = COLS.map(([k, label, cls]) => {
     const on = state.sort === k;
-    return `<th class="${cls || ''}" aria-sort="${on ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}">${label}${on ? `<span class="arrow">${state.dir === 'asc' ? '↑' : '↓'}</span>` : ''}</button></th>`;
+    return `<th class="c-${k} ${cls || ''}" aria-sort="${on ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}">${label}${on ? `<span class="arrow">${state.dir === 'asc' ? '↑' : '↓'}</span>` : ''}</button></th>`;
   }).join('');
   const body = list.map(r => `<tr data-id="${esc(r.id)}" tabindex="0" class="${isNew(r) ? 'is-new' : ''}">
     <td class="nowrap">${day(r.signed)}${newTag(r)}</td>
     <td class="t-recipient"><b>${esc(r.recipient || 'Unknown')}</b>${r.parent && r.parent !== r.recipient ? `<small>${esc(r.parent)}</small>` : ''}</td>
     <td class="num"><b>${money(r.obligated)}</b></td>
-    <td class="num">${money(r.potential)}</td>
+    <td class="num c-potential">${money(r.potential)}</td>
     <td class="t-agency">${esc(r.agency || '')}${r.subagency && r.subagency !== r.agency ? `<small>${esc(r.subagency)}</small>` : ''}</td>
     <td class="t-desc"><span>${esc(r.description || '')}</span>${r.naics_desc ? `<small>${esc(r.naics_desc)}</small>` : ''}</td>
-    <td class="nowrap t-period">${day(r.start)}<small>to ${day(r.end) || '?'}</small></td>
+    <td class="nowrap t-period c-end">${day(r.start)}<small>to ${day(r.end) || '?'}</small></td>
   </tr>`).join('');
   return `<div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
@@ -632,8 +630,9 @@ function openDetail(id, fromHistory) {
   el.detailBody.innerHTML = `
     <p class="d-agency">${newTag(r)}${esc(agencyLine(r))}</p>
     <h2 id="detail-title">${esc(r.recipient || 'Unknown recipient')}</h2>
-    <p class="d-amount">${money(r.obligated)} <span>obligated${r.potential && r.potential > (r.obligated || 0) * 1.01 ? ` · ${money(r.potential)} potential` : ''}</span></p>
-    ${r.description ? `<p class="d-desc" id="d-desc">${esc(r.description)}</p>` : ''}
+    <div class="d-stats">${[['Obligated', r.obligated], ['Current value', r.current], ['Potential value', r.potential]].map(([l, v]) =>
+      v == null ? '' : `<div class="stat"><span class="label">${l}</span><span class="stat-value">${money(v)}</span></div>`).join('')}</div>
+    ${r.description ? `<section><h3>Description</h3><p class="d-desc" id="d-desc">${esc(r.description)}</p></section>` : ''}
     ${r.live ? '<p class="hint">Pulled live from USAspending. Full detail arrives with the next nightly update.</p>' : ''}
     ${sections}
     <div id="d-extra"><p class="hint">Loading more from USAspending…</p></div>`;
@@ -729,6 +728,13 @@ function wire() {
   });
   el.dir.addEventListener('click', () => { state.dir = state.dir === 'asc' ? 'desc' : 'asc'; syncSort(); apply(); });
   el.refresh.addEventListener('click', refresh);
+  $('theme').addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('awards.theme', next); } catch { /* ignore */ }
+    syncThemeColor();
+  });
+  syncThemeColor();
   el.more.addEventListener('click', () => { shown += PAGE * 2; renderResults(); });
 
   el.chips.addEventListener('click', e => {
@@ -785,6 +791,11 @@ function wire() {
     else if (e.state?.overlay === 'filters') document.body.classList.add('filters-open');
   });
   wide.addEventListener('change', () => { document.body.classList.remove('filters-open'); renderResults(); });
+}
+
+function syncThemeColor() {
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', bg);
 }
 
 function clearAll() {
