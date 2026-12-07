@@ -1,0 +1,56 @@
+name: Update award data
+
+on:
+  schedule:
+    # Nightly at 09:17 UTC (early morning US time, after USAspending's daily load).
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+    inputs:
+      window_days:
+        description: "Days back to fetch (by award date)"
+        default: "180"
+      min_amount:
+        description: "Minimum obligated dollars"
+        default: "1000000"
+  push:
+    # Re-run when the fetcher itself changes.
+    paths:
+      - "scripts/fetch_awards.py"
+      - ".github/workflows/update-data.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch awards from USAspending
+        env:
+          WINDOW_DAYS: ${{ inputs.window_days }}
+          MIN_AMOUNT: ${{ inputs.min_amount }}
+        run: python scripts/fetch_awards.py
+      - name: Commit if anything changed
+        run: |
+          git add -A data
+          if git diff --cached --quiet; then
+            echo "No data changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update award data ($(date -u +%Y-%m-%d))"
+          for i in 1 2 3; do
+            git push && exit 0
+            git pull --rebase
+          done
+          exit 1
