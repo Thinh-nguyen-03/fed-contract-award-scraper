@@ -51,10 +51,15 @@ const FIELDS = [
   { k: 'pop_city', label: 'Performance city', type: 'cat', group: 'Place of performance' },
   { k: 'pop_country', label: 'Performance country', type: 'cat', group: 'Place of performance' },
 ];
+// Labels, headings and buttons are written in Title Case throughout.
+const TC_SMALL = new Set('a an and as at by for in of on or the to with'.split(' '));
+const tc = s => String(s).replace(/[A-Za-z][A-Za-z']*/g, (w, at) =>
+  at > 0 && TC_SMALL.has(w.toLowerCase()) ? w.toLowerCase() : /^[a-z]/.test(w) ? w[0].toUpperCase() + w.slice(1) : w);
+for (const f of FIELDS) { f.label = tc(f.label); f.group = tc(f.group); }
 const FIELD = Object.fromEntries(FIELDS.map(f => [f.k, f]));
 const SEARCH_KEYS = ['recipient', 'parent', 'piid', 'uei', 'description', 'agency', 'subagency',
   'office', 'naics', 'naics_desc', 'psc', 'psc_desc', 'pop_city', 'rec_city', 'parent_award', 'solicitation'];
-const PRESETS = [['7d', 7, '7 days'], ['30d', 30, '30 days'], ['90d', 90, '90 days'], ['1y', 365, '1 year']];
+const PRESETS = [['7d', 7, '7 Days'], ['30d', 30, '30 Days'], ['90d', 90, '90 Days'], ['1y', 365, '1 Year']];
 const MONEY_QUICK = [['$10M+', 1e7], ['$100M+', 1e8], ['$1B+', 1e9]];
 
 const $ = id => document.getElementById(id);
@@ -233,7 +238,7 @@ function setRows(map, newMeta) {
 function renderStatus() {
   if (!meta) return;
   const when = meta.updated ? fmtStamp.format(new Date(meta.updated)) : 'unknown';
-  el.status.innerHTML = `<span>Data updated ${esc(when)}</span>${liveNote ? `<span>${esc(liveNote)}</span>` : ''}`;
+  el.status.innerHTML = `<span>Data Updated ${esc(when)}</span>${liveNote ? `<span>${esc(liveNote)}</span>` : ''}`;
 }
 
 // Maps a row from /search/spending_by_award/ to the same shape as the stored data.
@@ -307,12 +312,12 @@ async function refresh() {
   try {
     const added = await liveCheck();
     liveNote = added
-      ? `${added} newer award${added === 1 ? '' : 's'} pulled live from USAspending`
-      : 'Nothing newer on USAspending';
+      ? `${added} Newer Award${added === 1 ? '' : 's'} Pulled Live From USAspending`
+      : 'Nothing Newer on USAspending';
     if (added) apply();
   } catch (err) {
     console.warn('Live check failed', err);
-    liveNote = 'Live check unavailable, showing nightly data';
+    liveNote = 'Live Check Unavailable, Showing Nightly Data';
   }
   renderStatus();
   el.refresh.disabled = false;
@@ -389,7 +394,7 @@ function apply(keepPage) {
   refreshOpenLists();
   const n = activeCount();
   el.filtersOpen.textContent = n ? `Filters (${n})` : 'Filters';
-  el.filtersApply.textContent = `Show ${fmtInt.format(view.length)} result${view.length === 1 ? '' : 's'}`;
+  el.filtersApply.textContent = `Show ${fmtInt.format(view.length)} Result${view.length === 1 ? '' : 's'}`;
 }
 
 const activeKeys = () => Object.keys(state.filters).filter(k => describeFilter(k));
@@ -399,7 +404,7 @@ function describeFilter(k) {
   const f = state.filters[k], field = FIELD[k];
   if (!f || !field) return '';
   if (field.type === 'date') {
-    if (f.preset) return `${field.future ? 'Next' : 'Last'} ${(PRESETS.find(p => p[0] === f.preset) || [])[2] || ''}`.replace('1 year', 'year');
+    if (f.preset) return `${field.future ? 'Next' : 'Last'} ${(PRESETS.find(p => p[0] === f.preset) || [])[2] || ''}`.replace('1 Year', 'Year');
     if (f.from && f.to) return `${day(f.from)} – ${day(f.to)}`;
     if (f.from) return `From ${day(f.from)}`;
     if (f.to) return `Until ${day(f.to)}`;
@@ -408,8 +413,8 @@ function describeFilter(k) {
   if (field.type === 'money' || field.type === 'number') {
     const fmtNum = field.type === 'money' ? money : v => fmtInt.format(v);
     if (f.min != null && f.max != null) return `${fmtNum(f.min)} – ${fmtNum(f.max)}`;
-    if (f.min != null) return `At least ${fmtNum(f.min)}`;
-    if (f.max != null) return `Up to ${fmtNum(f.max)}`;
+    if (f.min != null) return `At Least ${fmtNum(f.min)}`;
+    if (f.max != null) return `Up To ${fmtNum(f.max)}`;
     return '';
   }
   if (field.type === 'cat') {
@@ -424,9 +429,9 @@ function describeFilter(k) {
 function renderChips() {
   const parts = [];
   if (state.q.trim()) parts.push(chip('q', `Search: “${state.q.trim()}”`));
-  if (state.onlyNew) parts.push(chip('new', 'New since last visit'));
+  if (state.onlyNew) parts.push(chip('new', 'New Since Last Visit'));
   for (const k of activeKeys()) parts.push(chip('f:' + k, `${FIELD[k].label}: ${describeFilter(k)}`));
-  if (parts.length > 1) parts.push('<button class="link" data-chip="all" type="button">Clear all</button>');
+  if (parts.length > 1) parts.push('<button class="link" data-chip="all" type="button">Clear All</button>');
   el.chips.innerHTML = parts.join('');
   el.chips.hidden = !parts.length;
 }
@@ -442,7 +447,7 @@ function renderSummary() {
   }
   const stat = (label, value) => `<div class="stat"><span class="label">${label}</span><span class="stat-value">${value}</span></div>`;
   el.summary.innerHTML = `<div class="stats">${stat(view.length === 1 ? 'Award' : 'Awards', fmtInt.format(view.length))}${stat('Obligated', money(total) || '$0')}${stat('Newest', newest ? day(newest) : '–')}</div>`
-    + (fresh && !state.onlyNew ? `<button class="new-link" data-act="only-new" type="button"><span class="new-dot"></span>${fmtInt.format(fresh)} new since your last visit</button>` : '');
+    + (fresh && !state.onlyNew ? `<button class="new-link" data-act="only-new" type="button"><span class="new-dot"></span>${fmtInt.format(fresh)} New Since Your Last Visit</button>` : '');
 }
 
 function renderResults() {
@@ -457,18 +462,18 @@ function renderResults() {
   }
   const left = view.length - list.length;
   el.more.hidden = left <= 0;
-  if (left > 0) el.more.textContent = `Show ${fmtInt.format(Math.min(left, PAGE * 2))} more (${fmtInt.format(left)} left)`;
+  if (left > 0) el.more.textContent = `Show ${fmtInt.format(Math.min(left, PAGE * 2))} More (${fmtInt.format(left)} Left)`;
 }
 
 const period = r => r.start || r.end ? `${day(r.start) || '?'} – ${day(r.end) || '?'}` : '';
 const agencyLine = r => esc(r.agency || '') + (r.subagency && r.subagency !== r.agency ? `${SEP}${esc(r.subagency)}` : '');
-const newDot = r => isNew(r) ? '<span class="new-dot" title="New since your last visit"></span><span class="visually-hidden">New: </span>' : '';
+const newDot = r => isNew(r) ? '<span class="new-dot" title="New Since Your Last Visit"></span><span class="visually-hidden">New: </span>' : '';
 
 const metaItem = (label, value) => value ? `<span class="meta-item"><span class="label">${label}</span><span>${value}</span></span>` : '';
 
 function cardHtml(r) {
   return `<li><button class="card" data-id="${esc(r.id)}" type="button">
-    <span class="card-top"><span class="card-recipient">${newDot(r)}${esc(show(r, 'recipient') || 'Unknown recipient')}</span><span class="card-amount">${money(r.obligated)}</span></span>
+    <span class="card-top"><span class="card-recipient">${newDot(r)}${esc(show(r, 'recipient') || 'Unknown Recipient')}</span><span class="card-amount">${money(r.obligated)}</span></span>
     <span class="card-agency">${agencyLine(r)}</span>
     ${r.description ? `<span class="card-desc">${esc(show(r, 'description'))}</span>` : ''}
     <span class="card-meta">${metaItem('Awarded', day(r.signed))}${metaItem('Ends', day(r.end))}${r.potential && r.potential > (r.obligated || 0) * 1.01 ? metaItem('Potential', money(r.potential)) : ''}</span>
@@ -506,9 +511,9 @@ function buildFilterPanel() {
     g.fields.push(f);
   }
   el.filtersBody.innerHTML = `
-    <label class="check new-toggle"><input type="checkbox" id="only-new"> <span>New since my last visit</span></label>
-    ${groups.map(g => `<section class="fgroup"><h3>${esc(g.name)}</h3>${g.fields.map(f =>
-      `<details class="f" data-k="${f.k}"><summary><span>${esc(f.label)}</span><em></em></summary><div class="f-body"></div></details>`).join('')}</section>`).join('')}`;
+    <label class="switch-row"><span>New Since My Last Visit</span><input type="checkbox" id="only-new" class="switch"></label>
+    ${groups.map(g => `<section class="fgroup"><h3>${esc(g.name)}</h3><div class="fcard">${g.fields.map(f =>
+      `<details class="f" data-k="${f.k}"><summary><span class="f-name">${esc(f.label)}</span><em></em><span class="chev" aria-hidden="true"></span></summary><div class="f-panel"><div class="f-body"></div><button class="link f-clear" type="button" data-clear>Clear</button></div></details>`).join('')}</div></section>`).join('')}`;
   syncPanel();
 }
 
@@ -592,6 +597,8 @@ function wireFilterPanel() {
   }, true);
 
   body.addEventListener('click', e => {
+    const clear = e.target.closest('[data-clear]');
+    if (clear) { const d = clear.closest('details.f'); setFilter(d.dataset.k, null); fillControl(d); return; }
     const pill = e.target.closest('.pill');
     if (!pill) return;
     const d = pill.closest('details.f'), k = d.dataset.k, on = pill.classList.contains('on');
@@ -667,13 +674,13 @@ function openDetail(id, fromHistory) {
       const desc = FIELD[k].desc && r[FIELD[k].desc] ? `${SEP}${esc(nice(r[FIELD[k].desc]))}` : '';
       return `<div class="kv"><dt>${esc(FIELD[k].label)}</dt><dd>${esc(text)}${desc}${canFilter ? ` <button class="link" type="button" data-filter="${k}" data-value="${esc(r[k])}">Filter</button>` : ''}</dd></div>`;
     }).join('');
-    return items ? `<section><h3>${name}</h3><dl>${items}</dl></section>` : '';
+    return items ? `<section><h3>${tc(name)}</h3><dl>${items}</dl></section>` : '';
   }).join('');
   el.detailBody.innerHTML = `
     <p class="d-agency">${agencyLine(r)}</p>
-    <h2 id="detail-title">${esc(show(r, 'recipient') || 'Unknown recipient')}</h2>
-    ${isNew(r) ? '<p class="d-new"><span class="new-dot"></span>New since your last visit</p>' : ''}
-    <div class="d-stats">${[['Obligated', r.obligated], ['Current value', r.current], ['Potential value', r.potential]].map(([l, v]) =>
+    <h2 id="detail-title">${esc(show(r, 'recipient') || 'Unknown Recipient')}</h2>
+    ${isNew(r) ? '<p class="d-new"><span class="new-dot"></span>New Since Your Last Visit</p>' : ''}
+    <div class="d-stats">${[['Obligated', r.obligated], ['Current Value', r.current], ['Potential Value', r.potential]].map(([l, v]) =>
       v == null ? '' : `<div class="stat"><span class="label">${l}</span><span class="stat-value">${money(v)}</span></div>`).join('')}</div>
     ${r.description ? `<section><h3>Description</h3><p class="d-desc" id="d-desc">${esc(show(r, 'description'))}</p></section>` : ''}
     ${r.live ? '<p class="hint">Pulled live from USAspending. Full detail arrives with the next nightly update.</p>' : ''}
@@ -688,17 +695,17 @@ function openDetail(id, fromHistory) {
 
 // Labels for the long tail of fields that only the live award endpoint has.
 const SKIP_KEYS = /(_hash|^id$|^slug$|has_agency_page|^generated_unique_award_id$|^category$|defc$)/;
-const human = k => { const s = k.replace(/_description$/, '').replace(/^location_/, '').replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
+const human = k => { const s = k.replace(/_description$/, '').replace(/^location_/, '').replace(/_/g, ' '); return tc(s); };
 
 function flatten(obj, out, prefix) {
   for (const [k, v] of Object.entries(obj || {})) {
     if (v == null || v === '' || SKIP_KEYS.test(k)) continue;
     if (obj[k + '_description'] != null) continue; // prefer the readable version of a code
-    const label = prefix ? `${prefix} ${human(k).toLowerCase()}` : human(k);
+    const label = prefix ? `${prefix} ${human(k)}` : human(k);
     if (Array.isArray(v)) {
       if (!v.length) continue;
       if (typeof v[0] === 'object') {
-        if (k === 'officers') out.push(['Top executives', v.filter(o => o.name).map(o => `${o.name}${o.amount ? ` (${fmtUsd.format(o.amount)})` : ''}`).join('; ')]);
+        if (k === 'officers') out.push(['Top Executives', v.filter(o => o.name).map(o => `${o.name}${o.amount ? ` (${fmtUsd.format(o.amount)})` : ''}`).join('; ')]);
       } else out.push([label, v.join(', ')]);
     } else if (typeof v === 'object') {
       flatten(v, out, prefix);
@@ -727,7 +734,7 @@ async function loadExtra(r) {
       ['Sub-awards and accounts', flatten({ subaward_count: d.subaward_count, total_subaward_amount: d.total_subaward_amount, total_account_obligation: d.total_account_obligation, total_account_outlay: d.total_account_outlay }, [])],
     ].filter(g => g[1].length);
     target.innerHTML = groups.map(([name, items]) =>
-      `<section><h3>${name}</h3><dl>${items.map(([k, v]) => `<div class="kv"><dt>${esc(k)}</dt><dd>${esc(nice(v))}</dd></div>`).join('')}</dl></section>`).join('');
+      `<section><h3>${tc(name)}</h3><dl>${items.map(([k, v]) => `<div class="kv"><dt>${esc(k)}</dt><dd>${esc(nice(v))}</dd></div>`).join('')}</dl></section>`).join('');
   } catch (err) {
     const target = box();
     if (target) target.innerHTML = '<p class="hint">More detail could not be loaded from USAspending right now. Use the button above to open the full record.</p>';
@@ -757,8 +764,8 @@ function buildSort() {
 function syncSort() {
   el.sort.value = state.sort;
   const type = FIELD[state.sort].type, asc = state.dir === 'asc';
-  el.dir.textContent = type === 'date' ? (asc ? 'Oldest first' : 'Newest first')
-    : type === 'money' || type === 'number' ? (asc ? 'Low to high' : 'High to low') : (asc ? 'A to Z' : 'Z to A');
+  el.dir.textContent = type === 'date' ? (asc ? 'Oldest First' : 'Newest First')
+    : type === 'money' || type === 'number' ? (asc ? 'Low to High' : 'High to Low') : (asc ? 'A to Z' : 'Z to A');
 }
 
 function wire() {
