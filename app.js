@@ -229,7 +229,7 @@ function setRows(map, newMeta) {
     optionLabels[f.k] = m;
   }
   if (meta) {
-    el.scope.textContent = `Contracts (award types A–D) first signed in the last ${meta.window_days} days with at least ${money(meta.min_amount)} obligated, from USAspending.gov. Refreshed nightly.`;
+    el.scope.textContent = `Contracts (award types A–D) first signed in the last ${meta.window_days} days with at least ${money(meta.min_amount)} obligated, from USAspending.gov. Refreshed twice a day, at 8 AM and 5 PM Central.`;
   }
   renderStatus();
   apply();
@@ -261,7 +261,7 @@ function fromSearch(x) {
 }
 
 async function liveCheck() {
-  // Ask USAspending directly for awards newer than the nightly file.
+  // Ask USAspending directly for awards newer than the stored file.
   const since = new Date((meta?.newest_signed || isoDay(new Date())) + 'T00:00:00Z');
   since.setUTCDate(since.getUTCDate() - 5);
   const found = [];
@@ -307,7 +307,7 @@ async function refresh() {
     await loadData(true);
   } catch (err) {
     console.warn(err);
-    el.status.textContent = 'Could not reload the nightly data. Check your connection.';
+    el.status.textContent = 'Could not reload the stored data. Check your connection.';
   }
   try {
     const added = await liveCheck();
@@ -317,7 +317,7 @@ async function refresh() {
     if (added) apply();
   } catch (err) {
     console.warn('Live check failed', err);
-    liveNote = 'Live Check Unavailable, Showing Nightly Data';
+    liveNote = 'Live Check Unavailable, Showing Stored Data';
   }
   renderStatus();
   el.refresh.disabled = false;
@@ -683,7 +683,7 @@ function openDetail(id, fromHistory) {
     <div class="d-stats">${[['Obligated', r.obligated], ['Current Value', r.current], ['Potential Value', r.potential]].map(([l, v]) =>
       v == null ? '' : `<div class="stat"><span class="label">${l}</span><span class="stat-value">${money(v)}</span></div>`).join('')}</div>
     ${r.description ? `<section><h3>Description</h3><p class="d-desc" id="d-desc">${esc(show(r, 'description'))}</p></section>` : ''}
-    ${r.live ? '<p class="hint">Pulled live from USAspending. Full detail arrives with the next nightly update.</p>' : ''}
+    ${r.live ? '<p class="hint">Pulled live from USAspending. Full detail arrives with the next scheduled update.</p>' : ''}
     ${sections}
     <div id="d-extra"><p class="hint">Loading more from USAspending…</p></div>`;
   el.detailLink.href = `https://www.usaspending.gov/award/${encodeURIComponent(r.id)}`;
@@ -868,7 +868,7 @@ async function start() {
   } catch (err) {
     console.error(err);
     el.status.textContent = 'Could not load award data.';
-    el.results.innerHTML = '<p class="empty">The data files could not be loaded. If this site was just set up, the first nightly update may not have run yet.</p>';
+    el.results.innerHTML = '<p class="empty">The data files could not be loaded. If this site was just set up, the first scheduled update may not have run yet.</p>';
   }
 }
 start();
