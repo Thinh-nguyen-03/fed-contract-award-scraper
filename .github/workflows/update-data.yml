@@ -2,8 +2,11 @@ name: Update award data
 
 on:
   schedule:
-    # Nightly at 09:17 UTC (early morning US time, after USAspending's daily load).
-    - cron: "17 9 * * *"
+    # 8:00 AM and 5:00 PM US Central time. GitHub schedules are in UTC and do
+    # not follow daylight saving, so both possible UTC hours are listed and the
+    # first step below skips whichever one is not 8 AM or 5 PM in Chicago.
+    - cron: "0 13,14 * * *"
+    - cron: "0 22,23 * * *"
   workflow_dispatch:
     inputs:
       window_days:
@@ -30,16 +33,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
+      - name: Check the local time (scheduled runs only)
+        id: clock
+        run: |
+          hour=$(TZ=America/Chicago date +%H)
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "$hour" = "08" ] || [ "$hour" = "17" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping: it is hour $hour in Chicago, not 08 or 17." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/checkout@v5
+        if: steps.clock.outputs.run == 'true'
       - uses: actions/setup-python@v6
+        if: steps.clock.outputs.run == 'true'
         with:
           python-version: "3.12"
       - name: Fetch awards from USAspending
+        if: steps.clock.outputs.run == 'true'
         env:
           WINDOW_DAYS: ${{ inputs.window_days }}
           MIN_AMOUNT: ${{ inputs.min_amount }}
         run: python scripts/fetch_awards.py
       - name: Commit if anything changed
+        if: steps.clock.outputs.run == 'true'
         run: |
           git add -A data
           if git diff --cached --quiet; then

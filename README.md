@@ -2,7 +2,7 @@
 
 A small static site for browsing recent US federal contract awards from
 [USAspending.gov](https://www.usaspending.gov), built to be usable on a phone.
-The data refreshes itself every night with a GitHub Action. No server, no API
+The data refreshes itself twice a day (8 AM and 5 PM US Central) with a GitHub Action. No server, no API
 key, no build step.
 
 Site: https://thinh-nguyen-03.github.io/fed-contract-award-scraper/
@@ -20,10 +20,10 @@ Site: https://thinh-nguyen-03.github.io/fed-contract-award-scraper/
   award date, so phones load the newest month first) and `data/meta.json`.
   Awards are deduplicated by their unique award key and keep the date they
   were first seen. A commit is made only when something changed.
-- `.github/workflows/update-data.yml` runs this nightly, on demand
+- `.github/workflows/update-data.yml` runs this twice a day, on demand
   (Actions tab, "Update award data", "Run workflow"), and when the script changes.
 - `index.html`, `app.js` and `style.css` are the whole site. The Refresh button
-  reloads the nightly files and also asks USAspending directly for anything
+  reloads the stored files and also asks USAspending directly for anything
   newer (their API allows browser requests).
 
 ## Changing what is collected
